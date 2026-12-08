@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useAuth } from '../auth-context'
-import { acknowledgeReport, deleteReport, getReport, getReportPhotos } from '../data'
+import { acknowledgeReport, deleteReport, getReport, getReportPhotos, isMyReport } from '../data'
 import { CHECKLIST, OTHER_DUTY, SCHOOL_NAME, shiftLabel } from '../constants'
 import { errorMessage, formatThaiDate, formatTimestamp } from '../utils'
 import StatusBadge from '../components/StatusBadge'
@@ -44,7 +44,7 @@ export default function ReportDetail() {
   if (loading) return <p>กำลังโหลด...</p>
   if (!report) return <p className="error">{error || 'ไม่พบรายงาน'}</p>
 
-  const isOwner = report.uid === user.uid
+  const isOwner = isMyReport(report, user, profile)
   const editable = isOwner && report.status === 'submitted'
 
   const handleAcknowledge = async () => {

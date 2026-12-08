@@ -45,13 +45,13 @@ export default function DutyCalendar({ mode, onPickDate, version = 0 }) {
     setData(null)
     setError('')
     const [start, end] = monthRange(month)
-    Promise.all([listSchedulesBetween(start, end), admin ? listReportsBetween(start, end) : listMyReports(user.uid)])
+    Promise.all([listSchedulesBetween(start, end), admin ? listReportsBetween(start, end) : listMyReports(user.uid, profile.username)])
       .then(([schedules, reports]) => active && setData({ schedules, reports }))
       .catch((err) => active && setError(errorMessage(err)))
     return () => {
       active = false
     }
-  }, [month, admin, user.uid, version])
+  }, [month, admin, user.uid, profile.username, version])
 
   const days = daysInMonth(month)
   const blanks = parseDateStr(days[0]).getDay()

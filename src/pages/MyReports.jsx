@@ -7,15 +7,15 @@ import { errorMessage, formatThaiDate } from '../utils'
 import StatusBadge from '../components/StatusBadge'
 
 export default function MyReports() {
-  const { user } = useAuth()
+  const { user, profile } = useAuth()
   const [reports, setReports] = useState(null)
   const [error, setError] = useState('')
 
   useEffect(() => {
-    listMyReports(user.uid)
+    listMyReports(user.uid, profile.username)
       .then(setReports)
       .catch((err) => setError(errorMessage(err)))
-  }, [user.uid])
+  }, [user.uid, profile.username])
 
   return (
     <div className="card stack">

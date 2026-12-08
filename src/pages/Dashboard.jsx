@@ -37,7 +37,7 @@ export default function Dashboard() {
       try {
         const [sch, mine] = await Promise.all([
           listSchedulesBetween(addDays(today, -LOOKBACK_DAYS), addDays(today, 14)),
-          listMyReports(user.uid),
+          listMyReports(user.uid, profile.username),
         ])
         setSchedules(sch)
         setMyReports(mine)
@@ -46,7 +46,7 @@ export default function Dashboard() {
       }
     }
     load()
-  }, [today, user.uid, reload])
+  }, [today, user.uid, profile.username, reload])
 
   const isMe = (t) => sameName(t.name, profile.displayName)
   const onDutyOn = (date) => scheduleFor(date, schedules, roster).teachers.some(isMe)

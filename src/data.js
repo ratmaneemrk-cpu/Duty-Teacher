@@ -77,9 +77,25 @@ export async function acknowledgeReport(id, comment, adminName) {
   })
 }
 
-export async function listMyReports(uid) {
-  const snap = await getDocs(query(reportsCol(), where('uid', '==', uid), orderBy('date', 'desc')))
-  return snap.docs.map((d) => ({ id: d.id, ...d.data() }))
+/** รายงานเป็นของผู้ใช้นี้หรือไม่ (เข้าระบบแต่ละครั้งได้ uid ใหม่ จึงเทียบชื่อผู้ใช้งานด้วย) */
+export function isMyReport(report, user, profile) {
+  if (!report || !user) return false
+  if (report.uid === user.uid) return true
+  return Boolean(profile?.username) && report.teacherUsername === profile.username
+}
+
+/**
+ * รายงานของฉัน: ทั้งที่บันทึกด้วยบัญชีนี้ (uid) และที่บันทึกด้วยชื่อผู้ใช้งานเดียวกันจากการเข้าระบบครั้งก่อน/เครื่องอื่น
+ */
+export async function listMyReports(uid, username) {
+  const queries = [query(reportsCol(), where('uid', '==', uid), orderBy('date', 'desc'))]
+  if (username) {
+    queries.push(query(reportsCol(), where('teacherUsername', '==', username), orderBy('date', 'desc')))
+  }
+  const snaps = await Promise.all(queries.map((q) => getDocs(q)))
+  const byId = new Map()
+  snaps.forEach((snap) => snap.docs.forEach((d) => byId.set(d.id, { id: d.id, ...d.data() })))
+  return [...byId.values()].sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0))
 }
 
 export async function listReportsBetween(start, end) {

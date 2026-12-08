@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { useAuth } from '../auth-context'
-import { getReport, getReportPhotos, saveReport } from '../data'
+import { getReport, getReportPhotos, isMyReport, saveReport } from '../data'
 import { CHECKLIST, OTHER_DUTY, SHIFTS } from '../constants'
 import { errorMessage, todayStr } from '../utils'
 import DutyChecklist from '../components/DutyChecklist'
@@ -44,7 +44,7 @@ export default function ReportForm() {
         const [report, pics] = await Promise.all([getReport(id), getReportPhotos(id)])
         if (!active) return
         if (!report) throw new Error('ไม่พบรายงาน')
-        if (report.uid !== user.uid || report.status !== 'submitted') {
+        if (!isMyReport(report, user, profile) || report.status !== 'submitted') {
           throw new Error('ไม่สามารถแก้ไขรายงานนี้ได้')
         }
         setForm({ ...emptyForm(), ...report, checklist: { ...emptyForm().checklist, ...report.checklist } })
@@ -60,7 +60,7 @@ export default function ReportForm() {
     return () => {
       active = false
     }
-  }, [id, user.uid])
+  }, [id, user, profile])
 
   const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }))
   const toggle = (key) => () =>
@@ -79,9 +79,8 @@ export default function ReportForm() {
         incidents: form.incidents.trim(),
         actions: form.actions.trim(),
         suggestions: form.suggestions.trim(),
-        uid: user.uid,
-        teacherName: profile.displayName,
-        teacherUsername: profile.username ?? '',
+        // แก้ไขรายงานเดิม: คงเจ้าของเดิมไว้ (บัญชีที่เข้าระบบใหม่จะได้ uid ใหม่)
+        ...(id ? {} : { uid: user.uid, teacherName: profile.displayName, teacherUsername: profile.username ?? '' }),
       }
       const reportId = await saveReport({ id, fields, photos, existingPhotoIds })
       navigate(`/reports/${reportId}`)

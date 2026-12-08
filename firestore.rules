@@ -29,6 +29,15 @@ service cloud.firestore {
     function isStaff() {
       return signedIn() && myRole() in ['teacher', 'admin'];
     }
+    // ชื่อผู้ใช้งานของบัญชีที่เข้าระบบ (ตรวจกับรหัสผ่านตอนสร้างบัญชี และแก้เองไม่ได้)
+    function myUsername() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.username;
+    }
+    // รายงานเป็นของผู้ใช้นี้: บันทึกด้วยบัญชีนี้ หรือด้วยชื่อผู้ใช้งานเดียวกัน (เข้าระบบใหม่ได้ uid ใหม่)
+    function ownsReport(data) {
+      return data.uid == request.auth.uid
+        || data.teacherUsername == myUsername();
+    }
     function reportDoc(id) {
       return get(/databases/$(database)/documents/reports/$(id)).data;
     }
@@ -46,7 +55,7 @@ service cloud.firestore {
             || (request.resource.data.role == 'admin' && get(loginSecret()).data.admin == true));
       allow update: if isAdmin()
         || (request.auth.uid == uid
-            && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['role']));
+            && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['role', 'username']));
       allow delete: if isAdmin();
     }
 
@@ -57,7 +66,7 @@ service cloud.firestore {
     }
 
     match /reports/{id} {
-      allow read: if isAdmin() || (isStaff() && resource.data.uid == request.auth.uid);
+      allow read: if isAdmin() || (isStaff() && ownsReport(resource.data));
       allow create: if isStaff()
         && request.resource.data.uid == request.auth.uid
         && request.resource.data.status == 'submitted'
@@ -65,18 +74,18 @@ service cloud.firestore {
         && !request.resource.data.keys().hasAny(['adminComment', 'acknowledgedBy', 'acknowledgedAt']);
       allow update: if isAdmin()
         || (isStaff()
-            && resource.data.uid == request.auth.uid
+            && ownsReport(resource.data)
             && resource.data.status == 'submitted'
             && photoLimitOk()
             && !request.resource.data.diff(resource.data).affectedKeys()
                 .hasAny(['uid', 'status', 'adminComment', 'acknowledgedBy', 'acknowledgedAt']));
       allow delete: if isAdmin()
-        || (isStaff() && resource.data.uid == request.auth.uid && resource.data.status == 'submitted');
+        || (isStaff() && ownsReport(resource.data) && resource.data.status == 'submitted');
 
       match /photos/{photoId} {
-        allow read: if isAdmin() || (isStaff() && reportDoc(id).uid == request.auth.uid);
+        allow read: if isAdmin() || (isStaff() && ownsReport(reportDoc(id)));
         allow write: if isAdmin()
-          || (isStaff() && reportDoc(id).uid == request.auth.uid && reportDoc(id).status == 'submitted');
+          || (isStaff() && ownsReport(reportDoc(id)) && reportDoc(id).status == 'submitted');
       }
     }
 
