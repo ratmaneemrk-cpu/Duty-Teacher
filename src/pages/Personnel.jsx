@@ -85,7 +85,7 @@ function PersonForm({ initial, onSave, onCancel, busy }) {
 }
 
 export default function Personnel() {
-  const { isAdmin } = useAuth()
+  const { isAdmin, profile } = useAuth()
   const { personnel, error: loadError } = usePersonnel()
   // null = ไม่ได้แก้ไข, 'new' = เพิ่มใหม่, หรือ id ของบุคลากรที่กำลังแก้
   const [editing, setEditing] = useState(null)
@@ -161,7 +161,14 @@ export default function Personnel() {
     run(() => setPassword(username, password, admin), `เปลี่ยนรหัสผ่านของ ${label} แล้ว`)
   }
 
+  // กันผู้ดูแลลบตัวเองหรือยกเลิกสิทธิ์ตัวเองจนเข้าหน้าจัดการไม่ได้
+  const isSelf = (p) => Boolean(p.username) && p.username === profile.username
+
   const toggleAdmin = (p) => {
+    if (p.admin && isSelf(p)) {
+      setError('ยกเลิกสิทธิ์ผู้ดูแลของตัวเองไม่ได้ ให้ผู้ดูแลคนอื่นทำแทน')
+      return
+    }
     const question = p.admin
       ? `ยกเลิกสิทธิ์ผู้ดูแลของ ${p.name}? จะกลับเป็นครู`
       : `ให้ ${p.name} เป็นผู้ดูแลระบบ?`
@@ -169,6 +176,10 @@ export default function Personnel() {
   }
 
   const remove = (p) => {
+    if (isSelf(p)) {
+      setError('ลบชื่อของตัวเองไม่ได้ ให้ผู้ดูแลคนอื่นทำแทน')
+      return
+    }
     if (!window.confirm(`ลบ ${p.name} ออกจากรายชื่อบุคลากร? จะเข้าระบบไม่ได้อีก`)) return
     run(async () => {
       if (p.username) {
@@ -227,7 +238,8 @@ export default function Personnel() {
       )}
 
       {!personnel && <p>กำลังโหลด...</p>}
-      {personnel?.length === 0 && (
+      {/* โหลดรายชื่อไม่ได้ (เช่น อินเทอร์เน็ตหลุด) ห้ามแสดงปุ่มนำเข้า เพราะจะเขียนทับข้อมูลและรีเซ็ตรหัสผ่านทุกคน */}
+      {personnel?.length === 0 && !loadError && (
         <div className="stack">
           <p className="muted">ยังไม่มีรายชื่อบุคลากรในระบบ ตอนนี้ใช้รายชื่อและตารางเวรเริ่มต้นของโรงเรียน</p>
           {isAdmin && (

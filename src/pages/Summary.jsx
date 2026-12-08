@@ -44,6 +44,11 @@ function summarize(month, schedules, allReports, roster) {
         const row = rowFor(t.name)
         row.due.push(date)
         const has = reports.some((r) => r.date === date && sameName(r.teacherName, t.name))
+        // วันนี้ยังบันทึกได้ ไม่นับว่าขาดรายงานจนกว่าจะผ่านวันไป
+        if (!has && date === today) {
+          row.due.pop()
+          return
+        }
         if (has) row.reported.push(date)
         else row.missing.push(date)
       })

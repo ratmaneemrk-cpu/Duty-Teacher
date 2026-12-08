@@ -107,6 +107,8 @@ export default function DutyCalendar({ mode, onPickDate, version = 0 }) {
         {days.map((date) => {
           const { shown } = dayInfo(date)
           const past = date <= today
+          // วันนี้ยังบันทึกได้ ไม่นับว่าขาดจนกว่าจะผ่านวันไป
+          const overdue = date < today
           const dow = parseDateStr(date).getDay()
           const recorded = shown.filter((t) => t.recorded).length
           const cls = [
@@ -114,7 +116,7 @@ export default function DutyCalendar({ mode, onPickDate, version = 0 }) {
             (dow === 0 || dow === 6) && 'weekend',
             date === today && 'today',
             shown.length > 0 && 'duty',
-            shown.length > 0 && past && recorded < shown.length && 'missing',
+            shown.length > 0 && overdue && recorded < shown.length && 'missing',
             shown.length > 0 && past && recorded === shown.length && 'done',
             selected === date && 'selected',
           ]
@@ -126,7 +128,7 @@ export default function DutyCalendar({ mode, onPickDate, version = 0 }) {
               {data && shown.length > 0 && (
                 <span className="cal-info">
                   {focus ? (
-                    <span>{past ? (recorded ? '✓ บันทึก' : 'ยังไม่บันทึก') : 'เวร'}</span>
+                    <span>{recorded ? '✓ บันทึก' : overdue ? 'ยังไม่บันทึก' : date === today ? 'เวรวันนี้' : 'เวร'}</span>
                   ) : (
                     <>
                       <span className="cal-count">{past ? `${recorded}/${shown.length}` : `${shown.length} คน`}</span>
