@@ -126,7 +126,11 @@ export default function DutyCalendar({ mode, onPickDate, version = 0 }) {
             <button key={date} type="button" className={cls} onClick={() => setSelected(selected === date ? null : date)}>
               <span className="cal-num">{Number(date.slice(8))}</span>
               {data && schedule.holiday && dow !== 0 && dow !== 6 && (
-                <span className="cal-info muted" title={schedule.note}>หยุด</span>
+                <span className="cal-info cal-holiday" title={schedule.note}>
+                  {/* จอกว้างแสดงชื่อวันหยุด มือถือจอแคบแสดงแค่ "หยุด" แตะวันที่เพื่อดูชื่อ */}
+                  <span className="cal-names">{schedule.note || 'หยุด'}</span>
+                  <span className="cal-holiday-short">หยุด</span>
+                </span>
               )}
               {data && shown.length > 0 && (
                 <span className="cal-info">

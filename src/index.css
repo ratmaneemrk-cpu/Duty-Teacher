@@ -982,6 +982,10 @@ th {
     display: none;
   }
 
+  .cal-holiday .cal-holiday-short {
+    display: inline;
+  }
+
   .cal-info {
     font-size: 0.65rem;
   }
@@ -1129,4 +1133,14 @@ th {
   .modal-backdrop {
     display: none;
   }
+}
+
+/* วันหยุดในปฏิทินเวร */
+.cal-holiday .cal-names {
+  color: var(--muted);
+}
+
+.cal-holiday-short {
+  display: none;
+  color: var(--muted);
 }
