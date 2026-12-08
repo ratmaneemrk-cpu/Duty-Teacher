@@ -116,16 +116,44 @@ const TITLE = /^(ว่าที่\s*(ร\.?\s*ต\.?|ร้อยตรี)\s*
  * เทียบชื่อครูโดยไม่สนคำนำหน้าและช่องว่าง (ครูเข้าใช้งานด้วยชื่อ จึงใช้ชื่อจับคู่กับตารางเวร)
  * เช่น "นายกมล ไสโยธา" ตรงกับ "กมล  ไสโยธา"
  */
-export function sameName(a, b) {
-  const norm = (s) => {
-    let n = (s ?? '').trim()
-    for (let prev; prev !== n; ) {
-      prev = n
-      n = n.replace(TITLE, '')
-    }
-    return n.replace(/\s+/g, '')
+export function normalizeName(s) {
+  let n = (s ?? '').trim()
+  for (let prev; prev !== n; ) {
+    prev = n
+    n = n.replace(TITLE, '')
   }
-  return Boolean(norm(a)) && norm(a) === norm(b)
+  return n.replace(/\s+/g, '')
+}
+
+export function sameName(a, b) {
+  return Boolean(normalizeName(a)) && normalizeName(a) === normalizeName(b)
+}
+
+const reportKey = (r) => `${r.date}|${normalizeName(r.teacherName)}`
+const checkedCount = (r) => Object.values(r.checklist ?? {}).filter(Boolean).length
+const updatedMs = (r) => r.updatedAt?.toMillis?.() ?? 0
+
+/**
+ * รายงานซ้ำ: ครูคนเดียวส่งรายงานวันเดียวกันมากกว่า 1 ฉบับ
+ * คืนค่า { unique, duplicateIds } — unique เก็บฉบับเดียวต่อครูต่อวัน (ติ๊กหน้าที่มากสุด แล้วแก้ไขล่าสุด)
+ * duplicateIds คือ id ของทุกฉบับในกลุ่มที่ซ้ำ (ให้ผู้ดูแลตรวจและลบฉบับที่ไม่ต้องการ)
+ */
+export function findDuplicateReports(reports) {
+  const groups = new Map()
+  reports.forEach((r) => {
+    const key = reportKey(r)
+    groups.set(key, [...(groups.get(key) ?? []), r])
+  })
+  const unique = []
+  const duplicateIds = new Set()
+  groups.forEach((list) => {
+    const best = list.reduce((a, b) =>
+      checkedCount(b) > checkedCount(a) || (checkedCount(b) === checkedCount(a) && updatedMs(b) > updatedMs(a)) ? b : a,
+    )
+    unique.push(best)
+    if (list.length > 1) list.forEach((r) => duplicateIds.add(r.id))
+  })
+  return { unique, duplicateIds }
 }
 
 export function errorMessage(err) {

@@ -4,7 +4,7 @@ import { listReportsBetween, listSchedulesBetween } from '../data'
 import { CHECKLIST, OTHER_DUTY } from '../constants'
 import { usePersonnel } from '../personnel-context'
 import { scheduleFor } from '../roster'
-import { errorMessage, formatThaiDate, parseDateStr, sameName, toDateStr, todayStr } from '../utils'
+import { errorMessage, findDuplicateReports, formatThaiDate, parseDateStr, sameName, toDateStr, todayStr } from '../utils'
 import StatusBadge from './StatusBadge'
 
 function shiftDate(date, days) {
@@ -34,7 +34,8 @@ export default function DailyStatus() {
   }, [date])
 
   const schedule = data ? scheduleFor(date, data.schedules, roster) : null
-  const reports = data?.reports ?? []
+  // รายงานซ้ำ (ส่งวันเดียวกันหลายฉบับ) แสดงฉบับเดียว
+  const reports = data ? findDuplicateReports(data.reports).unique : []
   const rows = (schedule?.teachers ?? []).map((t) => ({
     ...t,
     report: reports.find((r) => sameName(r.teacherName, t.name)),

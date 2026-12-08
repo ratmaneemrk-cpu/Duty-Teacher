@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { listReportsBetween } from '../data'
 import { CHECKLIST, STATUS, shiftLabel } from '../constants'
-import { downloadCsv, errorMessage, formatThaiDate, formatThaiMonth, monthRange, sameName, thisMonthStr } from '../utils'
+import { downloadCsv, errorMessage, findDuplicateReports, formatThaiDate, formatThaiMonth, monthRange, sameName, thisMonthStr } from '../utils'
 import StatusBadge from '../components/StatusBadge'
 import PhotoCleanup from '../components/PhotoCleanup'
 
@@ -12,6 +12,7 @@ export default function AllReports() {
   const [month, setMonth] = useState(() => params.get('month') || thisMonthStr())
   const [statusFilter, setStatusFilter] = useState('')
   const [teacher, setTeacher] = useState(() => params.get('teacher') ?? '')
+  const [onlyDuplicates, setOnlyDuplicates] = useState(false)
   const [reports, setReports] = useState(null)
   const [error, setError] = useState('')
 
@@ -29,12 +30,18 @@ export default function AllReports() {
     }
   }, [month])
 
+  // ครูคนเดียวส่งรายงานวันเดียวกันหลายฉบับ
+  const duplicateIds = useMemo(() => findDuplicateReports(reports ?? []).duplicateIds, [reports])
+
   const shown = useMemo(
     () =>
       (reports ?? []).filter(
-        (r) => (!statusFilter || r.status === statusFilter) && (!teacher || sameName(r.teacherName, teacher)),
+        (r) =>
+          (!statusFilter || r.status === statusFilter) &&
+          (!teacher || sameName(r.teacherName, teacher)) &&
+          (!onlyDuplicates || duplicateIds.has(r.id)),
       ),
-    [reports, statusFilter, teacher],
+    [reports, statusFilter, teacher, onlyDuplicates, duplicateIds],
   )
 
   const teachers = useMemo(() => {
@@ -97,6 +104,12 @@ export default function AllReports() {
               ))}
             </select>
           </label>
+          {duplicateIds.size > 0 && (
+            <label className="check">
+              <input type="checkbox" checked={onlyDuplicates} onChange={(e) => setOnlyDuplicates(e.target.checked)} />
+              <span>เฉพาะรายงานซ้ำ ({duplicateIds.size})</span>
+            </label>
+          )}
           <span className="spacer" />
           <button className="btn btn-light" onClick={exportCsv} disabled={!shown.length}>
             ดาวน์โหลด Excel (CSV)
@@ -108,6 +121,12 @@ export default function AllReports() {
             <div><strong>{summary.total}</strong><span>รายงาน ({formatThaiMonth(month)})</span></div>
             <div><strong>{summary.pending}</strong><span>รอรับทราบ</span></div>
           </div>
+        )}
+        {duplicateIds.size > 0 && (
+          <p className="note">
+            มีรายงานซ้ำ (ครูคนเดียวส่งวันเดียวกันมากกว่า 1 ฉบับ) {duplicateIds.size} ฉบับ
+            เปิดดูแล้วลบฉบับที่ไม่ต้องการได้ — หน้าสรุปนับวันนั้นครั้งเดียวอยู่แล้ว
+          </p>
         )}
 
         {error && <p className="error">{error}</p>}
@@ -132,7 +151,10 @@ export default function AllReports() {
                   <tr key={r.id}>
                     <td><Link to={`/reports/${r.id}`}>{formatThaiDate(r.date, false)}</Link></td>
                     <td>{shiftLabel(r.shift)}</td>
-                    <td>{r.teacherName}</td>
+                    <td>
+                      {r.teacherName}
+                      {duplicateIds.has(r.id) && <span className="badge badge-duplicate">ซ้ำ</span>}
+                    </td>
                     <td>{CHECKLIST.filter((c) => r.checklist?.[c.id]).length}/{CHECKLIST.length}</td>
                     <td className="small">{r.incidents || '-'}</td>
                     <td>{r.photoCount || '-'}</td>

@@ -11,6 +11,7 @@ import {
   formatThaiDate,
   formatThaiMonth,
   monthRange,
+  findDuplicateReports,
   sameName,
   thisMonthStr,
   todayStr,
@@ -22,8 +23,10 @@ const percent = (n, d) => (d ? Math.round((n / d) * 100) : 0)
  * สรุปการปฏิบัติหน้าที่ของครูแต่ละคนในเดือน: วันที่มีเวร (ถึงวันนี้), ส่งรายงานแล้ว,
  * วันที่ขาดรายงาน และสัดส่วนหน้าที่ที่ติ๊กว่าปฏิบัติ
  */
-function summarize(month, schedules, reports, roster) {
+function summarize(month, schedules, allReports, roster) {
   const today = todayStr()
+  // รายงานซ้ำ (ส่งวันเดียวกันหลายฉบับ) นับครั้งเดียว
+  const reports = findDuplicateReports(allReports).unique
   const rows = []
   const rowFor = (name) => {
     let row = rows.find((r) => sameName(r.name, name))

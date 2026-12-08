@@ -1089,3 +1089,8 @@ th {
     padding: 0.6rem 0.9rem;
   }
 }
+.badge-duplicate {
+  margin-left: 0.4rem;
+  background: #fee2e2;
+  color: #991b1b;
+}

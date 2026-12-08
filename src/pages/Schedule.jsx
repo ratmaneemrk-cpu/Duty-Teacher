@@ -18,6 +18,10 @@ function ScheduleEditor({ date, current, staff, onSaved, onCancel }) {
     })
     return list
   })
+  // หัวหน้าครูเวรของวันนี้: ตามที่จัดไว้ หรือหัวหน้าตามตารางประจำสัปดาห์
+  const [head, setHead] = useState(
+    () => (current?.teachers ?? []).find((t) => t.head)?.name ?? rosterTeachers(date, roster).find((t) => t.head)?.name ?? '',
+  )
   const [newName, setNewName] = useState('')
   const [note, setNote] = useState(current?.note ?? '')
   const [busy, setBusy] = useState(false)
@@ -44,16 +48,19 @@ function ScheduleEditor({ date, current, staff, onSaved, onCancel }) {
     setBusy(true)
     setError('')
     try {
-      const head = rosterTeachers(date, roster).find((t) => t.head)?.name
+      const chosen = names.filter((n) => selected.has(n))
+      // หัวหน้าที่เลือกไม่ได้อยู่เวรวันนี้ ใช้คนแรกที่เลือกเป็นหัวหน้าแทน
+      const headName = chosen.find((n) => sameName(n, head)) ?? chosen[0]
       const data = {
         date,
-        teachers: names
-          .filter((n) => selected.has(n))
+        teachers: chosen
           .map((name) => ({
             uid: staff.find((u) => sameName(u.displayName, name))?.id ?? '',
             name,
-            head: sameName(name, head),
-          })),
+            head: name === headName,
+          }))
+          // หัวหน้าครูเวรขึ้นก่อน
+          .sort((a, b) => Number(b.head) - Number(a.head)),
         note: note.trim(),
         updatedAt: serverTimestamp(),
       }
@@ -88,6 +95,22 @@ function ScheduleEditor({ date, current, staff, onSaved, onCancel }) {
           </label>
         ))}
       </div>
+      {selected.size > 0 && (
+        <label className="field">
+          <span>หัวหน้าครูเวรของวันนี้</span>
+          <select
+            value={names.find((n) => selected.has(n) && sameName(n, head)) ?? ''}
+            onChange={(e) => setHead(e.target.value)}
+          >
+            <option value="">(คนแรกที่เลือก)</option>
+            {names
+              .filter((n) => selected.has(n))
+              .map((n) => (
+                <option key={n} value={n}>{n}</option>
+              ))}
+          </select>
+        </label>
+      )}
       <div className="actions">
         <input
           type="text"
