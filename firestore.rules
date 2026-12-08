@@ -118,7 +118,6 @@ service cloud.firestore {
     // (ตอนเข้าระบบ ตรวจ data.username ของเอกสารด้วย จึงสร้างรหัสให้ชื่อผู้ใช้งานอื่นไม่ได้)
     match /passwords/{id} {
       allow read, write: if isAdmin();
-      allow get: if signedIn() && id == myUsername() + '__' + myUsername();
       allow list: if signedIn() && resource.data.username == myUsername();
       allow create: if signedIn()
         && request.resource.data.keys().hasOnly(['username', 'admin', 'updatedAt'])

@@ -209,13 +209,6 @@ export async function setPassword(username, password, admin) {
   await batch.commit()
 }
 
-/** ยังใช้รหัสผ่านเริ่มต้น (เหมือนชื่อผู้ใช้งาน) อยู่หรือไม่ */
-export async function usesDefaultPassword(username) {
-  if (!username) return false
-  const snap = await getDoc(doc(db, 'passwords', passwordDocId(username, username)))
-  return snap.exists()
-}
-
 /** ผู้ใช้เปลี่ยนรหัสผ่านของตัวเอง: สร้างรหัสใหม่ก่อน แล้วลบรหัสเดิม */
 export async function changeMyPassword(username, password, admin) {
   const old = await getDocs(query(passwordsCol(), where('username', '==', username)))
