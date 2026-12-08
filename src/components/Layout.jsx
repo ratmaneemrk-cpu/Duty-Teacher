@@ -31,10 +31,12 @@ export default function Layout() {
           <NavLink to="/my-reports" onClick={close}>รายงานของฉัน</NavLink>
           <NavLink to="/schedule" onClick={close}>ตารางเวร</NavLink>
           <NavLink to="/personnel" onClick={close}>บุคลากร</NavLink>
+          <NavLink to="/change-password" onClick={close}>เปลี่ยนรหัสผ่าน</NavLink>
           {isAdmin && (
             <>
               <NavLink to="/admin/reports" onClick={close}>รายงานการทำเวร</NavLink>
               <NavLink to="/admin/summary" onClick={close}>สรุปการปฏิบัติหน้าที่</NavLink>
+              <NavLink to="/admin/calendar" onClick={close}>ปฏิทินโรงเรียน</NavLink>
             </>
           )}
           <div className="user-box">

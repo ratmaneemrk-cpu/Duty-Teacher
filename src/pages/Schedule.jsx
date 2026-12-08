@@ -130,7 +130,7 @@ function ScheduleEditor({ date, current, staff, onSaved, onCancel }) {
       <p className="muted small">การบันทึกจะใช้แทนตารางประจำสัปดาห์เฉพาะวันนี้ ถ้าไม่เลือกครูเลย ถือว่าวันนี้ไม่มีเวร</p>
       {error && <p className="error">{error}</p>}
       <div className="actions">
-        {current?.override && (
+        {current?.override && !current?.holiday && (
           <button className="btn btn-light btn-sm" onClick={revert} disabled={busy}>ใช้ตามตารางประจำสัปดาห์</button>
         )}
         <button className="btn btn-light btn-sm" onClick={onCancel} disabled={busy}>ยกเลิก</button>
@@ -149,6 +149,8 @@ export default function Schedule() {
   const [editing, setEditing] = useState(null)
   const [onlyMine, setOnlyMine] = useState(false)
   const [error, setError] = useState('')
+  // เพิ่มค่าเพื่อโหลดตารางของเดือนใหม่ (หลังจัดเวร/แก้วันหยุด)
+  const [reload, setReload] = useState(0)
   const today = todayStr()
 
   useEffect(() => {
@@ -161,7 +163,7 @@ export default function Schedule() {
     return () => {
       active = false
     }
-  }, [month])
+  }, [month, reload])
 
   useEffect(() => {
     if (!isAdmin) return
@@ -179,14 +181,9 @@ export default function Schedule() {
       .catch((err) => setError(errorMessage(err)))
   }, [isAdmin])
 
-  const handleSaved = (date, data) => {
-    setSchedules((s) => {
-      const next = { ...s }
-      if (data) next[date] = data
-      else delete next[date]
-      return next
-    })
+  const handleSaved = () => {
     setEditing(null)
+    setReload((n) => n + 1)
   }
 
   const isMe = (t) => sameName(t.name, profile.displayName)
@@ -223,7 +220,8 @@ export default function Schedule() {
               <div className="day-head">
                 <span className="day-date">
                   {formatThaiDate(date)}
-                  {s.override && <span className="muted small"> (จัดเวรเฉพาะวัน)</span>}
+                  {s.holiday && <span className="muted small"> (ไม่มีเวร)</span>}
+                  {s.override && !s.holiday && <span className="muted small"> (จัดเวรเฉพาะวัน)</span>}
                 </span>
                 {isAdmin && editing !== date && (
                   <button className="btn btn-light btn-sm" onClick={() => setEditing(date)}>จัดเวร</button>

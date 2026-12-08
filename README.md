@@ -57,7 +57,8 @@ firebase deploy            # deploy hosting + firestore rules + indexes
 | `reports/{id}` | รายงานเวร: `date`, `shift`, `uid`, `teacherName`, `checklist`, `otherDuty`, `incidents`, `actions`, `suggestions`, `status`, `adminComment` |
 | `reports/{id}/photos/{id}` | รูปภาพประกอบ (JPEG data URL) |
 | `personnel/{id}` | บุคลากร: `name`, `position`, `dutyDay` (0 = ไม่มีเวร, 1–5 = จันทร์–ศุกร์), `head` — ทุกคนดูได้ แก้ไขได้เฉพาะผู้ดูแล |
-| `passwords/{ชื่อผู้ใช้งาน__รหัสผ่าน}` | รหัสผ่านเข้าระบบ: `username`, `admin` — อ่าน/เขียนได้เฉพาะผู้ดูแล |
+| `passwords/{ชื่อผู้ใช้งาน__รหัสผ่าน}` | รหัสผ่านเข้าระบบ: `username`, `admin` — ผู้ดูแลจัดการทั้งหมด ผู้ใช้เปลี่ยนรหัสของตัวเองได้ (ถ้ายังใช้รหัสเริ่มต้น ต้องตั้งใหม่หลังเข้าระบบ) |
 | `schedules/{YYYY-MM-DD}` | ตารางเวรรายวัน: `teachers[]`, `note` |
+| `schoolCalendar/{id}` | ปฏิทินโรงเรียน: `type` (`term` = ช่วงเปิดภาคเรียน, `holiday` = วันหยุด), `start`, `end`, `name` — นอกภาคเรียนและวันหยุดไม่มีเวร (จัดเวรเฉพาะวันทับได้) |
 
 สิทธิ์การเข้าถึงกำหนดไว้ใน `firestore.rules`

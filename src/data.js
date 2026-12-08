@@ -8,12 +8,13 @@ import {
   orderBy,
   query,
   serverTimestamp,
+  setDoc,
   updateDoc,
   where,
   writeBatch,
 } from 'firebase/firestore'
 import { db } from './firebase'
-import { sameName } from './utils'
+import { parseDateStr, sameName, toDateStr } from './utils'
 
 const reportsCol = () => collection(db, 'reports')
 const photosCol = (reportId) => collection(db, 'reports', reportId, 'photos')
@@ -112,11 +113,52 @@ export async function listReportsBetween(start, end) {
   return snap.docs.map((d) => ({ id: d.id, ...d.data() }))
 }
 
+/**
+ * ตารางเวรเฉพาะวันในช่วงวันที่ { 'YYYY-MM-DD': { teachers, note } }
+ * - นอกช่วงเปิดภาคเรียน (ถ้าตั้งภาคเรียนไว้) และวันหยุด นับเป็นวันที่ไม่มีเวร
+ * - วันที่ผู้ดูแลจัดเวรเฉพาะวันไว้เอง ใช้ตามที่จัดเสมอ
+ */
 export async function listSchedulesBetween(start, end) {
-  const snap = await getDocs(
-    query(collection(db, 'schedules'), where('date', '>=', start), where('date', '<=', end)),
-  )
-  return Object.fromEntries(snap.docs.map((d) => [d.id, d.data()]))
+  const [snap, { terms, holidays }] = await Promise.all([
+    getDocs(query(collection(db, 'schedules'), where('date', '>=', start), where('date', '<=', end))),
+    listSchoolCalendar(),
+  ])
+  const within = (e, date) => e.start <= date && date <= e.end
+  const result = {}
+  for (let d = parseDateStr(start); toDateStr(d) <= end; d.setDate(d.getDate() + 1)) {
+    const date = toDateStr(d)
+    const holiday = holidays.find((h) => within(h, date))
+    if (holiday) result[date] = { date, teachers: [], note: holiday.name, holiday: true }
+    else if (terms.length && !terms.some((t) => within(t, date))) {
+      result[date] = { date, teachers: [], note: 'ปิดภาคเรียน', holiday: true }
+    }
+  }
+  snap.docs.forEach((d) => {
+    result[d.id] = d.data()
+  })
+  return result
+}
+
+/**
+ * ปฏิทินโรงเรียน (collection schoolCalendar): { id, type, start, end, name }
+ * type 'term' = ช่วงเปิดภาคเรียน, 'holiday' = วันหยุด — เรียงตามวันเริ่ม
+ */
+export async function listSchoolCalendar() {
+  const snap = await getDocs(collection(db, 'schoolCalendar'))
+  const all = snap.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => (a.start < b.start ? -1 : 1))
+  return { terms: all.filter((e) => e.type === 'term'), holidays: all.filter((e) => e.type === 'holiday') }
+}
+
+export async function addCalendarEntry({ type, start, end, name }) {
+  await addDoc(collection(db, 'schoolCalendar'), { type, start, end, name, createdAt: serverTimestamp() })
+}
+
+export async function updateCalendarEntry(id, { start, end, name }) {
+  await updateDoc(doc(db, 'schoolCalendar', id), { start, end, name, updatedAt: serverTimestamp() })
+}
+
+export async function deleteCalendarEntry(id) {
+  await deleteDoc(doc(db, 'schoolCalendar', id))
 }
 
 /** รายงานก่อนวันที่ (YYYY-MM-DD) ที่ยังมีรูปภาพ */
@@ -164,6 +206,24 @@ export async function setPassword(username, password, admin) {
     admin: Boolean(admin),
     updatedAt: serverTimestamp(),
   })
+  await batch.commit()
+}
+
+/** ยังใช้รหัสผ่านเริ่มต้น (เหมือนชื่อผู้ใช้งาน) อยู่หรือไม่ */
+export async function usesDefaultPassword(username) {
+  if (!username) return false
+  const snap = await getDoc(doc(db, 'passwords', passwordDocId(username, username)))
+  return snap.exists()
+}
+
+/** ผู้ใช้เปลี่ยนรหัสผ่านของตัวเอง: สร้างรหัสใหม่ก่อน แล้วลบรหัสเดิม */
+export async function changeMyPassword(username, password, admin) {
+  const old = await getDocs(query(passwordsCol(), where('username', '==', username)))
+  const id = passwordDocId(username, password)
+  if (old.docs.some((d) => d.id === id)) throw new Error('รหัสผ่านใหม่ต้องไม่ซ้ำกับรหัสเดิม')
+  await setDoc(doc(db, 'passwords', id), { username, admin: Boolean(admin), updatedAt: serverTimestamp() })
+  const batch = writeBatch(db)
+  old.docs.forEach((d) => batch.delete(d.ref))
   await batch.commit()
 }
 

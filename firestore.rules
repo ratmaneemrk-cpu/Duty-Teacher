@@ -114,8 +114,31 @@ service cloud.firestore {
     }
 
     // รหัสผ่านเข้าระบบ: ผู้ดูแลตั้ง/เปลี่ยนได้ที่หน้าบุคลากร
+    // ผู้ใช้เปลี่ยนรหัสผ่านของตัวเองได้: ดู/ลบรหัสของชื่อผู้ใช้งานตัวเอง และสร้างรหัสใหม่ที่ไม่ใช่รหัสเริ่มต้น
+    // (ตอนเข้าระบบ ตรวจ data.username ของเอกสารด้วย จึงสร้างรหัสให้ชื่อผู้ใช้งานอื่นไม่ได้)
     match /passwords/{id} {
       allow read, write: if isAdmin();
+      allow get: if signedIn() && id == myUsername() + '__' + myUsername();
+      allow list: if signedIn() && resource.data.username == myUsername();
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['username', 'admin', 'updatedAt'])
+        && request.resource.data.username == myUsername()
+        && id != myUsername() + '__' + myUsername()
+        && (request.resource.data.admin == false || isAdmin());
+      allow delete: if signedIn() && resource.data.username == myUsername();
+    }
+
+    // ปฏิทินโรงเรียน: ช่วงเปิดภาคเรียน (term) และวันหยุด (holiday) — นอกภาคเรียนและวันหยุดไม่มีเวร
+    match /schoolCalendar/{id} {
+      allow read: if isStaff();
+      allow delete: if isAdmin();
+      allow create, update: if isAdmin()
+        && request.resource.data.type in ['term', 'holiday']
+        && request.resource.data.start is string
+        && request.resource.data.end is string
+        && request.resource.data.start <= request.resource.data.end
+        && request.resource.data.name is string
+        && request.resource.data.name.size() <= 100;
     }
 
     // ตารางเวร: ทุกคนในระบบดูได้ ผู้ดูแลจัดการ
