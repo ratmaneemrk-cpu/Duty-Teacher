@@ -13,6 +13,7 @@ import {
   writeBatch,
 } from 'firebase/firestore'
 import { db } from './firebase'
+import { sameName } from './utils'
 
 const reportsCol = () => collection(db, 'reports')
 const photosCol = (reportId) => collection(db, 'reports', reportId, 'photos')
@@ -194,4 +195,52 @@ export async function setPersonAdmin(person, admin) {
   accounts.docs.forEach((d) => batch.update(d.ref, { role: admin ? 'admin' : 'teacher' }))
   batch.update(doc(db, 'personnel', person.id), { admin, updatedAt: serverTimestamp() })
   await batch.commit()
+}
+
+/** ทำงานกับเอกสารทีละไม่เกิน 400 รายการต่อ batch (Firestore จำกัด 500) */
+async function commitInChunks(updates) {
+  for (let i = 0; i < updates.length; i += 400) {
+    const batch = writeBatch(db)
+    updates.slice(i, i + 400).forEach(([ref, data]) => batch.update(ref, data))
+    await batch.commit()
+  }
+}
+
+/**
+ * เปลี่ยนชื่อ/ชื่อผู้ใช้งานของบุคลากรในข้อมูลเดิมทั้งหมด เพื่อให้ยังจับคู่กันได้
+ * - รายงานเวรเดิม (teacherName / teacherUsername)
+ * - บัญชีที่เคยเข้าระบบ (displayName / username)
+ * - การจัดเวรเฉพาะวัน (ชื่อครูใน schedules)
+ */
+export async function renamePerson(before, after) {
+  const nameChanged = before.name !== after.name
+  const usernameChanged = Boolean(before.username) && before.username !== after.username
+  if (!nameChanged && !usernameChanged) return
+
+  const [byUsername, byName, accounts, schedules] = await Promise.all([
+    before.username ? getDocs(query(reportsCol(), where('teacherUsername', '==', before.username))) : null,
+    getDocs(query(reportsCol(), where('teacherName', '==', before.name))),
+    before.username ? getDocs(query(collection(db, 'users'), where('username', '==', before.username))) : null,
+    nameChanged ? getDocs(collection(db, 'schedules')) : null,
+  ])
+
+  const updates = new Map()
+  const reportFields = { teacherName: after.name, teacherUsername: after.username }
+  byUsername?.docs.forEach((d) => updates.set(d.ref.path, [d.ref, reportFields]))
+  // รายงานเก่าที่ไม่มีชื่อผู้ใช้งาน หรือชื่อผู้ใช้งานตรงกัน
+  byName.docs
+    .filter((d) => !d.data().teacherUsername || d.data().teacherUsername === before.username)
+    .forEach((d) => updates.set(d.ref.path, [d.ref, reportFields]))
+  accounts?.docs.forEach((d) =>
+    updates.set(d.ref.path, [d.ref, { displayName: after.name, username: after.username }]),
+  )
+  schedules?.docs.forEach((d) => {
+    const teachers = d.data().teachers ?? []
+    if (!teachers.some((t) => sameName(t.name, before.name))) return
+    updates.set(d.ref.path, [
+      d.ref,
+      { teachers: teachers.map((t) => (sameName(t.name, before.name) ? { ...t, name: after.name } : t)) },
+    ])
+  })
+  await commitInChunks([...updates.values()])
 }

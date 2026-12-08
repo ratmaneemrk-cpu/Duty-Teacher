@@ -5,7 +5,7 @@ import { useAuth } from '../auth-context'
 import { usePersonnel } from '../personnel-context'
 import { WEEKDAYS } from '../constants'
 import { defaultPersonnel } from '../roster'
-import { deletePasswords, passwordDocId, passwordProblem, setPassword, setPersonAdmin } from '../data'
+import { deletePasswords, passwordDocId, passwordProblem, renamePerson, setPassword, setPersonAdmin } from '../data'
 import { errorMessage, sameName } from '../utils'
 
 const EMPTY = { username: '', name: '', position: '', phone: '', dutyDay: 0, head: false }
@@ -133,6 +133,8 @@ export default function Personnel() {
           await setPassword(data.username, data.username, person.admin)
           if (person.username) await deletePasswords(person.username)
         }
+        // ให้รายงานเดิม บัญชีที่เข้าระบบ และตารางเวรเฉพาะวันใช้ชื่อใหม่ด้วย
+        await renamePerson(person, data)
       } else {
         await addDoc(collection(db, 'personnel'), { ...data, admin: false, order: Date.now(), createdAt: serverTimestamp() })
         await setPassword(data.username, data.username, false)
