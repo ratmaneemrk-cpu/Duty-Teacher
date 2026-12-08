@@ -82,7 +82,7 @@ export default function ReportForm() {
         // แก้ไขรายงานเดิม: คงเจ้าของเดิมไว้ (บัญชีที่เข้าระบบใหม่จะได้ uid ใหม่)
         ...(id ? {} : { uid: user.uid, teacherName: profile.displayName, teacherUsername: profile.username ?? '' }),
       }
-      const reportId = await saveReport({ id, fields, photos, existingPhotoIds })
+      const { id: reportId } = await saveReport({ id, fields, photos, existingPhotoIds })
       navigate(`/reports/${reportId}`)
     } catch (err) {
       setError(errorMessage(err))

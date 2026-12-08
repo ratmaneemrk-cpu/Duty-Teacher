@@ -23,6 +23,8 @@ export default function TodayDuty({ date, backdated, report, onSaved }) {
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
+  // id ของรายงานหลังบันทึกครั้งแรก กันการสร้างรายงานซ้ำถ้ากดบันทึกอีกก่อนหน้าแรกโหลดใหม่เสร็จ
+  const [savedId, setSavedId] = useState(report?.id)
   const locked = report?.status === 'acknowledged'
   const done = CHECKLIST.filter((c) => checklist[c.id]).length
 
@@ -65,9 +67,9 @@ export default function TodayDuty({ date, backdated, report, onSaved }) {
         actions: actions.trim(),
         suggestions: suggestions.trim(),
       }
-      const id = await saveReport({
-        id: report?.id,
-        fields: report
+      const saved = await saveReport({
+        id: savedId,
+        fields: savedId
           ? fields
           : {
               ...fields,
@@ -80,8 +82,12 @@ export default function TodayDuty({ date, backdated, report, onSaved }) {
         photos,
         existingPhotoIds,
       })
+      // รูปที่บันทึกแล้วมี id กันการเพิ่มรูปซ้ำเมื่อกดบันทึกอีกครั้ง
+      setSavedId(saved.id)
+      setPhotos(saved.photos)
+      setExistingPhotoIds(saved.photos.map((p) => p.id))
       setMessage('บันทึกเรียบร้อยแล้ว')
-      onSaved(id)
+      onSaved(saved.id)
     } catch (err) {
       setError(errorMessage(err))
     } finally {

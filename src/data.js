@@ -30,6 +30,7 @@ export async function getReportPhotos(reportId) {
 /**
  * บันทึกรายงาน (สร้างใหม่หรือแก้ไข) พร้อมรูปภาพ
  * photos: [{ id?, data }] — รูปที่มี id คือรูปเดิม, ไม่มี id คือรูปใหม่
+ * คืนค่า { id, photos } — photos คือรูปทั้งหมดพร้อม id ในฐานข้อมูล (ใช้บันทึกซ้ำได้โดยไม่สร้างรูปซ้ำ)
  */
 export async function saveReport({ id, fields, photos, existingPhotoIds = [] }) {
   const payload = { ...fields, photoCount: photos.length, updatedAt: serverTimestamp() }
@@ -51,13 +52,18 @@ export async function saveReport({ id, fields, photos, existingPhotoIds = [] }) 
   existingPhotoIds.filter((pid) => !keep.has(pid)).forEach((pid) => {
     batch.delete(doc(db, 'reports', reportId, 'photos', pid))
   })
-  photos.forEach((p, order) => {
+  const saved = photos.map((p, order) => {
     // รูปเดิมไม่ต้องส่งข้อมูลรูปซ้ำ อัปเดตแค่ลำดับ
-    if (p.id) batch.update(doc(db, 'reports', reportId, 'photos', p.id), { order })
-    else batch.set(doc(photosCol(reportId)), { data: p.data, order })
+    if (p.id) {
+      batch.update(doc(db, 'reports', reportId, 'photos', p.id), { order })
+      return p
+    }
+    const ref = doc(photosCol(reportId))
+    batch.set(ref, { data: p.data, order })
+    return { id: ref.id, data: p.data }
   })
   await batch.commit()
-  return reportId
+  return { id: reportId, photos: saved }
 }
 
 export async function deleteReport(id) {

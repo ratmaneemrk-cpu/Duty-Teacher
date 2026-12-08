@@ -4,13 +4,12 @@ import { useAuth } from '../auth-context'
 import { ROLES, SCHOOL_NAME } from '../constants'
 
 export default function Layout() {
-  const { user, profile, isAdmin, logout } = useAuth()
+  const { profile, isAdmin, logout } = useAuth()
   const [menuOpen, setMenuOpen] = useState(false)
   const close = () => setMenuOpen(false)
 
   const handleLogout = () => {
-    // ผู้ใช้ที่เข้าด้วยชื่อ ถ้าออกแล้วจะแก้ไขรายงานที่ส่งจากเครื่องนี้ไม่ได้อีก
-    if (user.isAnonymous && !window.confirm('ออกจากระบบแล้วจะแก้ไขรายงานที่ส่งไปแล้วไม่ได้ ต้องการออกใช่หรือไม่?')) return
+    if (!window.confirm('ต้องการออกจากระบบใช่หรือไม่?')) return
     logout()
   }
 
