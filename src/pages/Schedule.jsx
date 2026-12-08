@@ -172,7 +172,8 @@ export default function Schedule() {
         setStaff(
           snap.docs
             .map((d) => ({ id: d.id, ...d.data() }))
-            .filter((u) => u.role === 'teacher' || u.role === 'admin')
+            // บัญชี admin กลาง (ผู้ดูแลระบบ) ไม่ใช่ครู ไม่ต้องแสดงในรายชื่อจัดเวร
+            .filter((u) => (u.role === 'teacher' || u.role === 'admin') && u.username !== 'admin')
             // ครูคนเดียวอาจเข้าใช้งานจากหลายเครื่อง แสดงชื่อซ้ำครั้งเดียว
             .filter((u, i, all) => all.findIndex((o) => sameName(o.displayName, u.displayName)) === i)
             .sort((a, b) => a.displayName.localeCompare(b.displayName, 'th')),

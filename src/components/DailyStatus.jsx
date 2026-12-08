@@ -52,7 +52,7 @@ export default function DailyStatus() {
           <button className="btn btn-light btn-sm" onClick={() => setDate((d) => shiftDate(d, -1))} aria-label="วันก่อนหน้า">
             ‹
           </button>
-          <input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+          <input type="date" value={date} onChange={(e) => e.target.value && setDate(e.target.value)} />
           <button className="btn btn-light btn-sm" onClick={() => setDate((d) => shiftDate(d, 1))} aria-label="วันถัดไป">
             ›
           </button>
