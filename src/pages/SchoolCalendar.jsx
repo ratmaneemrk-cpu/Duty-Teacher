@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { addCalendarEntry, deleteCalendarEntry, listSchoolCalendar, updateCalendarEntry } from '../data'
-import { errorMessage, formatThaiDate } from '../utils'
+import { errorMessage, formatThaiDate, todayStr } from '../utils'
+import { PUBLIC_HOLIDAYS } from '../public-holidays'
 
 const EMPTY = { start: '', end: '', name: '' }
 
@@ -76,6 +77,33 @@ function EntryForm({ type, initial, busy, onSave, onCancel }) {
   )
 }
 
+/** เพิ่มวันหยุดราชการที่ยังไม่มีในปฏิทิน (ข้ามวันที่ผ่านไปแล้ว และวันที่มีอยู่แล้ว) */
+function PublicHolidayImport({ entries, busy, run }) {
+  const today = todayStr()
+  const missing = PUBLIC_HOLIDAYS.filter(
+    (h) => h.end >= today && !entries.some((e) => e.start <= h.start && h.start <= e.end),
+  )
+  if (missing.length === 0) return null
+
+  const add = () => {
+    const list = missing.map((h) => `• ${rangeText(h)} ${h.name}`).join('\n')
+    const question = `เพิ่มวันหยุดราชการ ${missing.length} รายการ?\n\n${list}\n\nวันหยุดชดเชยบางวันยังรอมติ ครม. แก้ไขหรือลบภายหลังได้`
+    if (!window.confirm(question)) return
+    run(async () => {
+      for (const h of missing) await addCalendarEntry({ type: 'holiday', ...h })
+    })
+  }
+
+  return (
+    <div className="note">
+      มีวันหยุดราชการ {missing.length} วันที่ยังไม่ได้ใส่ในปฏิทิน{' '}
+      <button className="btn btn-primary btn-sm" onClick={add} disabled={busy}>
+        เพิ่มวันหยุดราชการ
+      </button>
+    </div>
+  )
+}
+
 function CalendarSection({ type, entries, busy, run }) {
   const cfg = SECTIONS[type]
   const [editing, setEditing] = useState(null)
@@ -89,6 +117,7 @@ function CalendarSection({ type, entries, busy, run }) {
     <section className="card stack">
       <h2>{cfg.title}</h2>
       <p className="muted small">{cfg.help}</p>
+      {type === 'holiday' && <PublicHolidayImport entries={entries} busy={busy} run={run} />}
       {entries.length === 0 && <p className="muted">{cfg.empty}</p>}
       {entries.length > 0 && (
         <ul className="plain-list">
