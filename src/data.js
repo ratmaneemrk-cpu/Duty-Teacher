@@ -167,6 +167,14 @@ export async function setPassword(username, password, admin) {
   await batch.commit()
 }
 
+/** ลบบัญชีที่เคยเข้าระบบด้วยชื่อผู้ใช้งานนี้ (เครื่องที่ยังเข้าระบบอยู่จะใช้งานต่อไม่ได้) */
+export async function deleteAccounts(username) {
+  const accounts = await getDocs(query(collection(db, 'users'), where('username', '==', username)))
+  const batch = writeBatch(db)
+  accounts.docs.forEach((d) => batch.delete(d.ref))
+  await batch.commit()
+}
+
 /** ลบรหัสผ่านทั้งหมดของชื่อผู้ใช้งาน */
 export async function deletePasswords(username) {
   const old = await getDocs(query(passwordsCol(), where('username', '==', username)))

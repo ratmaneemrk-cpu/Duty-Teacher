@@ -56,7 +56,7 @@ firebase deploy            # deploy hosting + firestore rules + indexes
 | `users/{uid}` | `displayName`, `username`, `role` (`pending` / `teacher` / `admin`) |
 | `reports/{id}` | รายงานเวร: `date`, `shift`, `uid`, `teacherName`, `checklist`, `otherDuty`, `incidents`, `actions`, `suggestions`, `status`, `adminComment` |
 | `reports/{id}/photos/{id}` | รูปภาพประกอบ (JPEG data URL) |
-| `personnel/{id}` | บุคลากร: `name`, `position`, `phone`, `dutyDay` (0 = ไม่มีเวร, 1–5 = จันทร์–ศุกร์), `head` — ทุกคนดูได้ แก้ไขได้เฉพาะผู้ดูแล |
+| `personnel/{id}` | บุคลากร: `name`, `position`, `dutyDay` (0 = ไม่มีเวร, 1–5 = จันทร์–ศุกร์), `head` — ทุกคนดูได้ แก้ไขได้เฉพาะผู้ดูแล |
 | `passwords/{ชื่อผู้ใช้งาน__รหัสผ่าน}` | รหัสผ่านเข้าระบบ: `username`, `admin` — อ่าน/เขียนได้เฉพาะผู้ดูแล |
 | `schedules/{YYYY-MM-DD}` | ตารางเวรรายวัน: `teachers[]`, `note` |
 

@@ -38,6 +38,12 @@ service cloud.firestore {
       return data.uid == request.auth.uid
         || data.teacherUsername == myUsername();
     }
+    // รายงานใหม่ต้องเป็นชื่อและชื่อผู้ใช้งานของตัวเอง (ส่งรายงานแทนคนอื่นไม่ได้)
+    function reportOwnerIsMe() {
+      let me = get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+      return request.resource.data.get('teacherName', '') == me.get('displayName', '')
+        && request.resource.data.get('teacherUsername', '') == me.get('username', '');
+    }
     function reportDoc(id) {
       return get(/databases/$(database)/documents/reports/$(id)).data;
     }
@@ -53,9 +59,10 @@ service cloud.firestore {
         && hasLoginCode()
         && (request.resource.data.role == 'teacher'
             || (request.resource.data.role == 'admin' && get(loginSecret()).data.admin == true));
+      // เจ้าของแก้ได้แค่ลบ loginCode หลังสร้างบัญชี (ชื่อ/ชื่อผู้ใช้งาน/บทบาท แก้ได้เฉพาะผู้ดูแล)
       allow update: if isAdmin()
         || (request.auth.uid == uid
-            && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['role', 'username']));
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['loginCode']));
       allow delete: if isAdmin();
     }
 
@@ -69,6 +76,7 @@ service cloud.firestore {
       allow read: if isAdmin() || (isStaff() && ownsReport(resource.data));
       allow create: if isStaff()
         && request.resource.data.uid == request.auth.uid
+        && reportOwnerIsMe()
         && request.resource.data.status == 'submitted'
         && photoLimitOk()
         && !request.resource.data.keys().hasAny(['adminComment', 'acknowledgedBy', 'acknowledgedAt']);
@@ -78,7 +86,7 @@ service cloud.firestore {
             && resource.data.status == 'submitted'
             && photoLimitOk()
             && !request.resource.data.diff(resource.data).affectedKeys()
-                .hasAny(['uid', 'status', 'adminComment', 'acknowledgedBy', 'acknowledgedAt']));
+                .hasAny(['uid', 'teacherName', 'teacherUsername', 'status', 'adminComment', 'acknowledgedBy', 'acknowledgedAt']));
       allow delete: if isAdmin()
         || (isStaff() && ownsReport(resource.data) && resource.data.status == 'submitted');
 

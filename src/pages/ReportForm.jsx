@@ -100,7 +100,7 @@ export default function ReportForm() {
       <div className="grid-2">
         <label className="field">
           <span>วันที่</span>
-          <input type="date" value={form.date} onChange={set('date')} required />
+          <input type="date" value={form.date} onChange={set('date')} max={todayStr()} required />
         </label>
         <label className="field">
           <span>ช่วงเวลา</span>

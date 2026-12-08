@@ -1,14 +1,14 @@
-import { useState } from 'react'
-import { addDoc, collection, deleteDoc, doc, serverTimestamp, updateDoc, writeBatch } from 'firebase/firestore'
+import { useEffect, useState } from 'react'
+import { addDoc, collection, deleteDoc, deleteField, doc, serverTimestamp, updateDoc, writeBatch } from 'firebase/firestore'
 import { db } from '../firebase'
 import { useAuth } from '../auth-context'
 import { usePersonnel } from '../personnel-context'
 import { WEEKDAYS } from '../constants'
 import { defaultPersonnel } from '../roster'
-import { deletePasswords, passwordDocId, passwordProblem, renamePerson, setPassword, setPersonAdmin } from '../data'
+import { deleteAccounts, deletePasswords, passwordDocId, passwordProblem, renamePerson, setPassword, setPersonAdmin } from '../data'
 import { errorMessage, sameName } from '../utils'
 
-const EMPTY = { username: '', name: '', position: '', phone: '', dutyDay: 0, head: false }
+const EMPTY = { username: '', name: '', position: '', dutyDay: 0, head: false }
 
 function PersonForm({ initial, onSave, onCancel, busy }) {
   const [form, setForm] = useState(() => ({ ...EMPTY, ...initial }))
@@ -22,7 +22,6 @@ function PersonForm({ initial, onSave, onCancel, busy }) {
       username: form.username.trim().toLowerCase(),
       name,
       position: form.position.trim(),
-      phone: form.phone.trim(),
       dutyDay: Number(form.dutyDay),
       head: Number(form.dutyDay) > 0 && form.head,
     })
@@ -60,10 +59,6 @@ function PersonForm({ initial, onSave, onCancel, busy }) {
           />
         </label>
         <label className="field">
-          <span>เบอร์โทร</span>
-          <input type="tel" value={form.phone} onChange={(e) => set('phone', e.target.value)} maxLength={20} />
-        </label>
-        <label className="field">
           <span>วันเวร</span>
           <select value={form.dutyDay} onChange={(e) => set('dutyDay', Number(e.target.value))}>
             {Object.entries(WEEKDAYS).map(([k, v]) => (
@@ -97,6 +92,14 @@ export default function Personnel() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
+
+  // ไม่เก็บเบอร์โทรแล้ว (รายชื่อบุคลากรเปิดให้ทุกคนอ่านได้เพื่อใช้ตอนเข้าระบบ) ลบเบอร์โทรเดิมที่เคยกรอกไว้
+  useEffect(() => {
+    if (!isAdmin || !personnel?.some((p) => 'phone' in p)) return
+    const batch = writeBatch(db)
+    personnel.filter((p) => 'phone' in p).forEach((p) => batch.update(doc(db, 'personnel', p.id), { phone: deleteField() }))
+    batch.commit().catch((err) => setError(errorMessage(err)))
+  }, [isAdmin, personnel])
 
   const run = async (fn, done = '') => {
     setError('')
@@ -168,7 +171,10 @@ export default function Personnel() {
   const remove = (p) => {
     if (!window.confirm(`ลบ ${p.name} ออกจากรายชื่อบุคลากร? จะเข้าระบบไม่ได้อีก`)) return
     run(async () => {
-      if (p.username) await deletePasswords(p.username)
+      if (p.username) {
+        await deletePasswords(p.username)
+        await deleteAccounts(p.username)
+      }
       await deleteDoc(doc(db, 'personnel', p.id))
     })
   }
@@ -259,7 +265,7 @@ export default function Personnel() {
                       {p.name}
                       {p.admin && <strong className="tag-admin">ผู้ดูแลระบบ</strong>}
                       <div className="muted small">
-                        {[p.position, p.phone].filter(Boolean).join(' · ') || ''}
+                        {p.position || ''}
                       </div>
                     </td>
                     <td>

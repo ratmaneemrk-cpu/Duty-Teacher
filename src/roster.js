@@ -86,7 +86,7 @@ export function defaultPersonnel() {
     const [day, names] = Object.entries(DEFAULT_WEEKLY).find(([, list]) => list.some((n) => sameName(n, name))) ?? [0, []]
     const index = names.findIndex((n) => sameName(n, name))
     const admin = ADMINS.includes(username)
-    return { username, name, position, phone: '', dutyDay: Number(day), head: index === 0, admin, order }
+    return { username, name, position, dutyDay: Number(day), head: index === 0, admin, order }
   })
 }
 

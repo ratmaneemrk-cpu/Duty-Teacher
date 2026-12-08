@@ -60,7 +60,12 @@ export default function AuthProvider({ children }) {
         unsubProfile = onSnapshot(
           ref,
           (s) => {
-            setProfile(s.exists() ? { id: s.id, ...s.data() } : null)
+            // บัญชีถูกลบ (เช่น ผู้ดูแลลบบุคลากรคนนี้) กลับไปหน้าเข้าใช้งาน
+            if (!s.exists()) {
+              signOut(auth)
+              return
+            }
+            setProfile({ id: s.id, ...s.data() })
             setLoading(false)
           },
           (err) => {
