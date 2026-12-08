@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useAuth } from '../auth-context'
-import { listMyReports, listSchedulesBetween } from '../data'
+import { listMyReports, listSchedulesBetween, listSchoolCalendar } from '../data'
 import { WEEKDAYS } from '../constants'
 import { scheduleFor } from '../roster'
 import { usePersonnel } from '../personnel-context'
@@ -10,8 +10,19 @@ import TodayDuty from '../components/TodayDuty'
 import DailyStatus from '../components/DailyStatus'
 import DutyCalendar from '../components/DutyCalendar'
 
-// ย้อนหลังกี่วันที่เตือนว่ายังไม่ได้บันทึกเวร
+// ยังไม่ได้ตั้งภาคเรียน: เตือนเวรที่ยังไม่บันทึกย้อนหลังกี่วัน
 const LOOKBACK_DAYS = 30
+// ตั้งภาคเรียนแล้ว: เตือนตั้งแต่วันเปิดภาคเรียน แต่ไม่เกินกี่วันย้อนหลัง
+const MAX_LOOKBACK_DAYS = 200
+
+/** วันแรกที่ตรวจเวรที่ยังไม่บันทึก: วันเปิดภาคเรียนปัจจุบัน (หรือภาคล่าสุดถ้าปิดภาคอยู่) */
+function checkStart(today, terms) {
+  const fallback = addDays(today, -LOOKBACK_DAYS)
+  const term = [...terms].reverse().find((t) => t.start <= today)
+  if (!term) return fallback
+  const limit = addDays(today, -MAX_LOOKBACK_DAYS)
+  return term.start > limit ? term.start : limit
+}
 
 function addDays(date, n) {
   const d = parseDateStr(date)
@@ -32,6 +43,11 @@ export default function Dashboard() {
   const [manual, setManual] = useState(false)
   // เพิ่มค่าเพื่อโหลดรายงานของฉันใหม่หลังบันทึก
   const [reload, setReload] = useState(0)
+  // วันแรกที่ตรวจเวรที่ยังไม่บันทึก
+  const [checkFrom, setCheckFrom] = useState(null)
+  // แจ้งเตือนเวรที่ยังไม่บันทึกครั้งเดียวต่อการเข้าระบบ (ปิดเบราว์เซอร์แล้วเปิดใหม่จะเตือนอีก)
+  const noticeKey = `missedNotice:${user.uid}`
+  const [noticeDismissed, setNoticeDismissed] = useState(() => sessionStorage.getItem(noticeKey) === '1')
   // เปิดหน้าค้างไว้ข้ามวัน: ถ้ากำลังดูวันเดิมอยู่ เลื่อนไปวันใหม่
   const [shownToday, setShownToday] = useState(today)
   if (shownToday !== today) {
@@ -45,10 +61,13 @@ export default function Dashboard() {
   useEffect(() => {
     const load = async () => {
       try {
+        const { terms } = await listSchoolCalendar()
+        const from = checkStart(today, terms)
         const [sch, mine] = await Promise.all([
-          listSchedulesBetween(addDays(today, -LOOKBACK_DAYS), addDays(today, 14)),
+          listSchedulesBetween(from, addDays(today, 14)),
           listMyReports(user.uid, profile.username),
         ])
+        setCheckFrom(from)
         setSchedules(sch)
         setMyReports(mine)
       } catch (err) {
@@ -70,12 +89,13 @@ export default function Dashboard() {
   const myWeekdays = Object.entries(roster.weekly)
     .filter(([, names]) => names.some((n) => sameName(n, profile.displayName)))
     .map(([day]) => WEEKDAYS[day])
-  // วันเวรที่ผ่านมาแล้วแต่ยังไม่ได้บันทึก (ใหม่สุดก่อน)
-  const missed = myReports
-    ? Array.from({ length: LOOKBACK_DAYS }, (_, i) => addDays(today, -(i + 1))).filter(
-        (d) => onDutyOn(d) && !reportOn(d),
-      )
-    : []
+  // วันเวรตั้งแต่เปิดภาคเรียนถึงเมื่อวานที่ยังไม่ได้บันทึก (ใหม่สุดก่อน) — วันหยุด/ปิดภาคไม่มีเวรอยู่แล้ว
+  const missed = []
+  if (myReports && checkFrom) {
+    for (let d = addDays(today, -1); d >= checkFrom; d = addDays(d, -1)) {
+      if (onDutyOn(d) && !reportOn(d)) missed.push(d)
+    }
+  }
   const hasDuty = onDutyToday || myWeekdays.length > 0 || missed.length > 0
   // ผู้ดูแลที่ไม่มีเวร ไม่ต้องแสดงส่วนของครูเวร
   const showTeacherView = !isAdmin || hasDuty
@@ -83,6 +103,11 @@ export default function Dashboard() {
   const recordReport = reportOn(recordDate)
   const showForm = myReports && (onDutyOn(recordDate) || recordReport || manual)
   const isBackdated = recordDate !== today
+
+  const dismissNotice = () => {
+    sessionStorage.setItem(noticeKey, '1')
+    setNoticeDismissed(true)
+  }
 
   const openDate = (date) => {
     setRecordDate(date)
@@ -94,6 +119,34 @@ export default function Dashboard() {
 
   return (
     <div className="stack">
+      {showTeacherView && missed.length > 0 && !noticeDismissed && (
+        <div className="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="missed-title">
+          <div className="modal card stack">
+            <h2 id="missed-title">⚠️ คุณมีเวรที่ยังไม่บันทึก {missed.length} วัน</h2>
+            <p className="muted small">บันทึกย้อนหลังได้ตามจริง นับเหมือนบันทึกตรงวัน</p>
+            <ul className="missed-list">
+              {missed.slice(0, 8).map((d) => (
+                <li key={d}>
+                  <span>{formatThaiDate(d)}</span>
+                  <button
+                    className="btn btn-primary btn-sm"
+                    onClick={() => {
+                      dismissNotice()
+                      openDate(d)
+                    }}
+                  >
+                    บันทึก
+                  </button>
+                </li>
+              ))}
+            </ul>
+            {missed.length > 8 && <p className="muted small">และอีก {missed.length - 8} วัน ดูได้ในหน้าแรก</p>}
+            <div className="actions">
+              <button className="btn btn-light" onClick={dismissNotice}>ปิด</button>
+            </div>
+          </div>
+        </div>
+      )}
       {isAdmin && <DailyStatus />}
       {isAdmin && <DutyCalendar mode="admin" />}
 

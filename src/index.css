@@ -1099,3 +1099,34 @@ th {
 .pending {
   color: var(--accent-text);
 }
+
+/* ---------- แจ้งเตือนเวรที่ยังไม่บันทึกตอนเข้าระบบ ---------- */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  background: rgba(26, 46, 18, 0.45);
+}
+
+.modal {
+  width: 100%;
+  max-width: 480px;
+  max-height: 90vh;
+  overflow-y: auto;
+  border-top: 5px solid var(--accent);
+}
+
+.modal h2 {
+  margin: 0;
+  color: var(--accent-text);
+}
+
+@media print {
+  .modal-backdrop {
+    display: none;
+  }
+}
