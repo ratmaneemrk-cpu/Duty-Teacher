@@ -97,7 +97,9 @@ export async function compressImage(file, maxSize = 800, quality = 0.65) {
 /** ดาวน์โหลดตารางเป็น CSV (ใส่ BOM ให้ Excel อ่านภาษาไทยได้) */
 export function downloadCsv(filename, rows) {
   const escape = (v) => {
-    const s = v == null ? '' : String(v)
+    let s = v == null ? '' : String(v)
+    // ข้อความที่ขึ้นต้นด้วย = + - @ Excel จะถือเป็นสูตร ใส่ ' นำหน้าให้เป็นข้อความธรรมดา
+    if (typeof v === 'string' && /^[=+\-@\t\r]/.test(s) && s !== '-') s = `'${s}`
     return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s
   }
   const csv = rows.map((r) => r.map(escape).join(',')).join('\r\n')

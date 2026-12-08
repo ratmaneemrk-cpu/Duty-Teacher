@@ -21,7 +21,7 @@ const percent = (n, d) => (d ? Math.round((n / d) * 100) : 0)
 
 /**
  * สรุปการปฏิบัติหน้าที่ของครูแต่ละคนในเดือน: วันที่มีเวร (ถึงวันนี้), ส่งรายงานแล้ว,
- * วันที่ขาดรายงาน และสัดส่วนหน้าที่ที่ติ๊กว่าปฏิบัติ
+ * วันที่ยังไม่บันทึก (บันทึกย้อนหลังได้) และสัดส่วนหน้าที่ที่ติ๊กว่าปฏิบัติ
  */
 function summarize(month, schedules, allReports, roster) {
   const today = todayStr()
@@ -44,7 +44,7 @@ function summarize(month, schedules, allReports, roster) {
         const row = rowFor(t.name)
         row.due.push(date)
         const has = reports.some((r) => r.date === date && sameName(r.teacherName, t.name))
-        // วันนี้ยังบันทึกได้ ไม่นับว่าขาดรายงานจนกว่าจะผ่านวันไป
+        // วันนี้ยังบันทึกได้ ไม่นับว่ายังไม่บันทึกจนกว่าจะผ่านวันไป
         if (!has && date === today) {
           row.due.pop()
           return
@@ -97,7 +97,7 @@ export default function Summary() {
   }, [rows])
 
   const exportCsv = () => {
-    const header = ['ครู', 'วันที่มีเวร', 'ส่งรายงาน', 'ขาดรายงาน', 'ร้อยละที่ส่ง', 'ปฏิบัติหน้าที่ (ร้อยละ)', 'รายงานนอกวันเวร', 'เหตุการณ์ที่บันทึก', 'วันที่ขาดรายงาน']
+    const header = ['ครู', 'วันที่มีเวร', 'บันทึกแล้ว', 'ยังไม่บันทึก', 'ร้อยละที่บันทึก', 'ปฏิบัติหน้าที่ (ร้อยละ)', 'รายงานนอกวันเวร', 'เหตุการณ์ที่บันทึก', 'วันที่ยังไม่บันทึก']
     const body = rows.map((r) => [
       r.name,
       r.due.length,
@@ -129,8 +129,8 @@ export default function Summary() {
       {month && (
         <div className="stats">
           <div><strong>{totals.due}</strong><span>เวรทั้งหมด (ถึงวันนี้) {formatThaiMonth(month)}</span></div>
-          <div><strong>{totals.reported}</strong><span>ส่งรายงานแล้ว ({percent(totals.reported, totals.due)}%)</span></div>
-          <div><strong>{totals.missing}</strong><span>ยังไม่ส่งรายงาน</span></div>
+          <div><strong>{totals.reported}</strong><span>บันทึกแล้ว ({percent(totals.reported, totals.due)}%)</span></div>
+          <div><strong>{totals.missing}</strong><span>ยังไม่บันทึก (บันทึกย้อนหลังได้)</span></div>
           <div><strong>{totals.incidents}</strong><span>รายงานที่มีเหตุการณ์</span></div>
         </div>
       )}
@@ -145,10 +145,10 @@ export default function Summary() {
               <tr>
                 <th>ครู</th>
                 <th>วันที่มีเวร</th>
-                <th>ส่งรายงาน</th>
+                <th>บันทึกแล้ว</th>
                 <th>ปฏิบัติหน้าที่</th>
                 <th>เหตุการณ์</th>
-                <th>วันที่ยังไม่ส่งรายงาน</th>
+                <th>วันที่ยังไม่บันทึก</th>
               </tr>
             </thead>
             <tbody>

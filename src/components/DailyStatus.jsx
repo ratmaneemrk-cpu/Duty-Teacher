@@ -111,7 +111,7 @@ function DailyRow({ name, head, report, extra }) {
             <div className="daily-incident">เหตุการณ์: {report.incidents || '-'}</div>
           </div>
         ) : (
-          <div className="daily-detail small error">ยังไม่บันทึก</div>
+          <div className="daily-detail small pending">ยังไม่บันทึก</div>
         )}
       </div>
       {report && (

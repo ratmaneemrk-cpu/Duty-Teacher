@@ -105,9 +105,9 @@ export default function DutyCalendar({ mode, onPickDate, version = 0 }) {
           <div key={`b${i}`} className="cal-blank" />
         ))}
         {days.map((date) => {
-          const { shown } = dayInfo(date)
+          const { shown, schedule } = dayInfo(date)
           const past = date <= today
-          // วันนี้ยังบันทึกได้ ไม่นับว่าขาดจนกว่าจะผ่านวันไป
+          // วันนี้ยังบันทึกได้ ไม่ขึ้นว่ายังไม่บันทึกจนกว่าจะผ่านวันไป
           const overdue = date < today
           const dow = parseDateStr(date).getDay()
           const recorded = shown.filter((t) => t.recorded).length
@@ -125,6 +125,9 @@ export default function DutyCalendar({ mode, onPickDate, version = 0 }) {
           return (
             <button key={date} type="button" className={cls} onClick={() => setSelected(selected === date ? null : date)}>
               <span className="cal-num">{Number(date.slice(8))}</span>
+              {data && schedule.holiday && dow !== 0 && dow !== 6 && (
+                <span className="cal-info muted" title={schedule.note}>หยุด</span>
+              )}
               {data && shown.length > 0 && (
                 <span className="cal-info">
                   {focus ? (
@@ -158,7 +161,7 @@ export default function DutyCalendar({ mode, onPickDate, version = 0 }) {
                   {t.name}
                   {t.head && <span className="muted"> (หัวหน้าครูเวร)</span>}
                   {(admin || sameName(t.name, profile.displayName)) && selected <= today && (
-                    <span className={t.recorded ? 'ok' : 'error'}> — {t.recorded ? 'บันทึกแล้ว' : 'ยังไม่บันทึก'}</span>
+                    <span className={t.recorded ? 'ok' : 'pending'}> — {t.recorded ? 'บันทึกแล้ว' : 'ยังไม่บันทึก'}</span>
                   )}
                 </li>
               ))}

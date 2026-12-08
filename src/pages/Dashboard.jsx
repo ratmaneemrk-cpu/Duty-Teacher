@@ -4,7 +4,8 @@ import { listMyReports, listSchedulesBetween } from '../data'
 import { WEEKDAYS } from '../constants'
 import { scheduleFor } from '../roster'
 import { usePersonnel } from '../personnel-context'
-import { errorMessage, formatThaiDate, parseDateStr, sameName, toDateStr, todayStr } from '../utils'
+import { errorMessage, formatThaiDate, parseDateStr, sameName, toDateStr } from '../utils'
+import { useToday } from '../use-today'
 import TodayDuty from '../components/TodayDuty'
 import DailyStatus from '../components/DailyStatus'
 import DutyCalendar from '../components/DutyCalendar'
@@ -21,7 +22,7 @@ function addDays(date, n) {
 export default function Dashboard() {
   const { user, profile, isAdmin } = useAuth()
   const { roster } = usePersonnel()
-  const today = todayStr()
+  const today = useToday()
   const [schedules, setSchedules] = useState({})
   const [myReports, setMyReports] = useState(null)
   const [error, setError] = useState('')
@@ -31,6 +32,15 @@ export default function Dashboard() {
   const [manual, setManual] = useState(false)
   // เพิ่มค่าเพื่อโหลดรายงานของฉันใหม่หลังบันทึก
   const [reload, setReload] = useState(0)
+  // เปิดหน้าค้างไว้ข้ามวัน: ถ้ากำลังดูวันเดิมอยู่ เลื่อนไปวันใหม่
+  const [shownToday, setShownToday] = useState(today)
+  if (shownToday !== today) {
+    setShownToday(today)
+    if (recordDate === shownToday) {
+      setRecordDate(today)
+      setManual(false)
+    }
+  }
 
   useEffect(() => {
     const load = async () => {
@@ -107,6 +117,7 @@ export default function Dashboard() {
       {showTeacherView && missed.length > 0 && (
         <section className="card stack missed">
           <h2>เวรที่ยังไม่ได้บันทึก ({missed.length})</h2>
+          <p className="muted small">บันทึกย้อนหลังได้ตามจริง นับเหมือนบันทึกตรงวัน</p>
           <ul className="missed-list">
             {missed.map((d) => (
               <li key={d}>
